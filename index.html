@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VisionMate - Clear Audio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Base Settings */
+    body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+    .hidden { display: none !important; }
+    .fade-in { animation: fadeIn 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Loading Spinner */
+    .loader {
+      border: 4px solid #334155;
+      border-top: 4px solid #facc15; /* Yellow */
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+<header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-50">
+  <div class="container mx-auto px-4 py-4 flex items-center gap-3" onclick="showHome()">
+    <div class="bg-yellow-400 p-2 rounded-lg text-slate-900 cursor-pointer">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </div>
+    <div class="cursor-pointer">
+      <h1 class="text-2xl font-bold tracking-tight text-white">VisionMate</h1>
+      <p class="text-xs text-slate-400">Audio Assistant</p>
+    </div>
+  </div>
+</header>
+
+<main class="flex-grow container mx-auto px-4 py-6 max-w-3xl">
+
+  <div id="view-home" class="fade-in space-y-8">
+    <div class="text-center space-y-3 py-4">
+      <h2 class="text-3xl font-bold text-white">Welcome to <span class="text-yellow-400">VisionMate</span></h2>
+      <p class="text-lg text-slate-300">Your AI Eye. Take a photo, and I will read it to you.</p>
+    </div>
+
+    <div id="features-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+    <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700 text-center text-sm text-slate-400">
+      <p>Tip: Please ensure there is good lighting when taking a photo.</p>
+    </div>
+  </div>
+
+  <div id="view-feature" class="hidden fade-in space-y-6">
+    <button onclick="showHome()" class="flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+      </svg>
+      <span>Back to Home</span>
+    </button>
+
+    <div class="flex items-center gap-4 pb-4 border-b border-slate-700">
+      <div id="active-icon" class="p-3 rounded-full bg-slate-800 text-white"></div>
+      <div>
+        <h2 id="active-title" class="text-2xl font-bold text-white"></h2>
+        <p id="active-desc" class="text-sm text-slate-400"></p>
+      </div>
+    </div>
+
+    <div id="state-upload" class="bg-slate-800 rounded-xl p-6 border border-slate-700">
+      <label class="cursor-pointer block border-2 border-dashed border-slate-600 bg-slate-900/50 rounded-xl p-10 text-center hover:border-yellow-400 hover:bg-slate-800 transition-all group">
+        <input type="file" id="file-input" accept="image/*" class="hidden" onchange="processImage(this)">
+        <div class="text-yellow-400 mx-auto w-min mb-3 group-hover:scale-110 transition-transform">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+        </div>
+        <div class="font-bold text-lg text-white">Tap to Take Photo</div>
+        <div class="text-slate-400 mt-1">or upload an image</div>
+      </label>
+    </div>
+
+    <div id="state-loading" class="hidden py-12 text-center">
+      <div class="loader mb-6"></div>
+      <h3 class="text-xl font-bold text-white animate-pulse">Analyzing...</h3>
+      <p class="text-lg text-yellow-400 mt-2">Please wait a moment</p>
+    </div>
+
+    <div id="state-result" class="hidden space-y-6">
+      <div class="relative h-48 w-full bg-black rounded-xl overflow-hidden border border-slate-700">
+        <img id="preview-image" class="w-full h-full object-contain" alt="preview"/>
+      </div>
+
+      <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl">
+        <div class="flex justify-between items-center mb-4 border-b border-slate-700 pb-2">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Result</h3>
+          <button onclick="speakResult()" class="text-yellow-400 hover:text-yellow-300 flex items-center gap-2 text-sm font-bold bg-slate-700 px-3 py-1 rounded-full">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            Listen Again
+          </button>
+        </div>
+        <div id="result-text" class="whitespace-pre-wrap text-lg text-white leading-relaxed"></div>
+      </div>
+
+      <button onclick="resetFeature()" class="w-full py-4 bg-slate-700 hover:bg-slate-600 rounded-xl text-white font-bold flex items-center justify-center gap-2 transition-colors">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        Analyze Another Photo
+      </button>
+    </div>
+  </div>
+</main>
+
+<footer class="py-6 text-center text-slate-500 text-sm border-t border-slate-800 bg-slate-900">
+  <p>Powered by Google Gemini 2.5 Flash</p>
+</footer>
+
+<script>
+
+  // Features List (ENGLISH ONLY)
+  const FEATURES = [
+    {
+      id: 'document',
+      title: 'Document Reader',
+      description: 'Reads letters, forms, and newspapers.',
+      iconPath: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/>',
+      color: 'bg-blue-600',
+      prompt: "Read all the text in this image. Read it clearly and simply in English. Ignore messy text headers, just read the main content. Do not use asterisks or special characters."
+    },
+    {
+      id: 'handwriting',
+      title: 'Handwriting Reader',
+      description: 'Reads handwritten notes.',
+      iconPath: '<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/>',
+      color: 'bg-purple-600',
+      prompt: "Read this handwriting. If it is hard to read, try your best to summarize what it says in simple English. Do not use asterisks or markdown formatting."
+    },
+    {
+      id: 'medicine',
+      title: 'Medicine Helper',
+      description: 'Identifies medicines and instructions.',
+      iconPath: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+      color: 'bg-red-600',
+      prompt: "Identify this medicine. Explain simply what it is for and how to take it. Warning: Consult a doctor. Speak in clear, simple English. Do not use asterisks."
+    },
+    {
+      id: 'scene',
+      title: 'Scene Describer',
+      description: 'Describes surroundings for safety.',
+      iconPath: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+      color: 'bg-green-600',
+      prompt: "Describe this scene in detail for a blind person. Mention obstacles, people, and lighting conditions. Use clear English. Do not use markdown."
+    },
+    {
+      id: 'bills',
+      title: 'Bill Reader',
+      description: 'Reads the Amount and Due Date.',
+      iconPath: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17V7"/>',
+      color: 'bg-yellow-600',
+      prompt: "Analyze this bill. Clearly state the 'Total Amount to Pay' and the 'Due Date'. Do not read the marketing text. Keep it brief and clear. Do not use asterisks."
+    },
+
+    /* ✅ NEW FEATURE: Currency Note Detection */
+    {
+      id: 'currency',
+      title: 'Currency Note Detector',
+      description: 'Detects currency and denomination.',
+      iconPath: '<rect x="3" y="7" width="18" height="10" rx="2" ry="2"/><path d="M7 17V7"/><path d="M17 17V7"/><circle cx="12" cy="12" r="2"/>',
+      color: 'bg-emerald-600',
+      prompt:
+        "You are helping a blind person. This image contains a currency note. " +
+        "Identify the currency and the denomination (for example: 'Pakistani Rupee 500'). " +
+        "If you are not fully sure, say 'Not sure' and provide your best guess. " +
+        "Also mention any key visible clues briefly (like 'portrait', 'big number', 'color'). " +
+        "Answer in simple English in 1 to 3 short lines. Do not use asterisks or markdown."
+    }
+  ];
+
+  let currentFeature = null;
+  let lastResultText = "";
+
+  // --- INIT ---
+  function init() {
+    const grid = document.getElementById('features-grid');
+    grid.innerHTML = "";
+    FEATURES.forEach(feature => {
+      const btn = document.createElement('div');
+      btn.className = "bg-slate-800 p-6 rounded-2xl border border-slate-700 hover:border-yellow-400/50 cursor-pointer hover:bg-slate-700 transition-all group";
+      btn.onclick = () => loadFeature(feature);
+      btn.innerHTML = `
+        <div class="p-4 rounded-full mb-4 w-min ${feature.color} text-white group-hover:scale-110 transition-transform">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            ${feature.iconPath}
+          </svg>
+        </div>
+        <h3 class="text-xl font-bold text-white mb-1 group-hover:text-yellow-400">${feature.title}</h3>
+        <p class="text-slate-400 text-sm">${feature.description}</p>
+      `;
+      grid.appendChild(btn);
+    });
+
+    // Pre-load voices
+    window.speechSynthesis.getVoices();
+  }
+
+  // --- NAV ---
+  function showHome() {
+    document.getElementById('view-home').classList.remove('hidden');
+    document.getElementById('view-feature').classList.add('hidden');
+    window.speechSynthesis.cancel();
+  }
+
+  function loadFeature(feature) {
+    currentFeature = feature;
+    document.getElementById('view-home').classList.add('hidden');
+    document.getElementById('view-feature').classList.remove('hidden');
+
+    document.getElementById('active-title').innerText = feature.title;
+    document.getElementById('active-desc').innerText = feature.description;
+    document.getElementById('active-icon').className = `p-3 rounded-full text-white ${feature.color}`;
+    document.getElementById('active-icon').innerHTML =
+      `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        ${feature.iconPath}
+      </svg>`;
+
+    resetFeature();
+  }
+
+  function resetFeature() {
+    document.getElementById('state-upload').classList.remove('hidden');
+    document.getElementById('state-loading').classList.add('hidden');
+    document.getElementById('state-result').classList.add('hidden');
+    document.getElementById('file-input').value = "";
+    window.speechSynthesis.cancel();
+  }
+
+  // --- PROCESSING ---
+  function processImage(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+
+    document.getElementById('state-upload').classList.add('hidden');
+    document.getElementById('state-loading').classList.remove('hidden');
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const base64Data = e.target.result.split(',')[1];
+      document.getElementById('preview-image').src = e.target.result;
+      callGeminiAPI(base64Data, file.type || "image/jpeg");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function callGeminiAPI(base64Image, mimeType) {
+    // Using gemini-2.5-flash
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+    const requestBody = {
+      contents: [{
+        parts: [
+          { text: currentFeature.prompt },
+          { inline_data: { mime_type: mimeType, data: base64Image } }
+        ]
+      }]
+    };
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody)
+      });
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message || "Unknown API error");
+
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "No result found.";
+      showResult(text);
+    } catch (error) {
+      // Friendly error for Quota
+      const msg = String(error?.message || error);
+      if (msg.includes('429') || msg.toLowerCase().includes('quota')) {
+        alert("System Busy: Please wait 60 seconds and try again.");
+      } else {
+        alert("Error: " + msg);
+      }
+      resetFeature();
+    }
+  }
+
+  function showResult(text) {
+    lastResultText = text;
+    document.getElementById('state-loading').classList.add('hidden');
+    document.getElementById('state-result').classList.remove('hidden');
+    document.getElementById('result-text').innerText = text;
+
+    // Wait 500ms then speak
+    setTimeout(() => speakResult(), 500);
+  }
+
+  // --- ENGLISH AUDIO ENGINE ---
+  function speakResult() {
+    window.speechSynthesis.cancel();
+
+    // CLEAN THE TEXT before speaking (remove common markdown symbols)
+    const cleanText = String(lastResultText || "").replace(/[\\*#_]/g, '');
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = 'en-US';
+
+    const voices = window.speechSynthesis.getVoices();
+
+    // Try to find a high-quality English voice
+    const preferredVoice =
+      voices.find(v => v.name.includes("Google US English")) ||
+      voices.find(v => v.name.includes("Microsoft Zira")) ||
+      voices.find(v => v.lang === "en-US") ||
+      voices.find(v => (v.lang || "").startsWith("en"));
+
+    if (preferredVoice) utterance.voice = preferredVoice;
+
+    utterance.rate = 1.0;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  init();
+</script>
+
+</body>
+</html>
