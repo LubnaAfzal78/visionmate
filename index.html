@@ -7,16 +7,14 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
-    /* Base Settings */
     body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
     .hidden { display: none !important; }
     .fade-in { animation: fadeIn 0.3s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* Loading Spinner */
     .loader {
       border: 4px solid #334155;
-      border-top: 4px solid #facc15; /* Yellow */
+      border-top: 4px solid #facc15;
       border-radius: 50%;
       width: 50px;
       height: 50px;
@@ -130,7 +128,6 @@
 </footer>
 
 <script>
-
   // Features List (ENGLISH ONLY)
   const FEATURES = [
     {
@@ -173,8 +170,6 @@
       color: 'bg-yellow-600',
       prompt: "Analyze this bill. Clearly state the 'Total Amount to Pay' and the 'Due Date'. Do not read the marketing text. Keep it brief and clear. Do not use asterisks."
     },
-
-    /* ✅ NEW FEATURE: Currency Note Detection */
     {
       id: 'currency',
       title: 'Currency Note Detector',
@@ -193,7 +188,6 @@
   let currentFeature = null;
   let lastResultText = "";
 
-  // --- INIT ---
   function init() {
     const grid = document.getElementById('features-grid');
     grid.innerHTML = "";
@@ -212,12 +206,9 @@
       `;
       grid.appendChild(btn);
     });
-
-    // Pre-load voices
     window.speechSynthesis.getVoices();
   }
 
-  // --- NAV ---
   function showHome() {
     document.getElementById('view-home').classList.remove('hidden');
     document.getElementById('view-feature').classList.add('hidden');
@@ -248,7 +239,6 @@
     window.speechSynthesis.cancel();
   }
 
-  // --- PROCESSING ---
   function processImage(input) {
     if (!input.files || !input.files[0]) return;
     const file = input.files[0];
@@ -266,37 +256,29 @@
   }
 
   async function callGeminiAPI(base64Image, mimeType) {
-    // Using gemini-2.5-flash
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
-    const requestBody = {
-      contents: [{
-        parts: [
-          { text: currentFeature.prompt },
-          { inline_data: { mime_type: mimeType, data: base64Image } }
-        ]
-      }]
-    };
-
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody)
+      const res = await fetch("gemini.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: currentFeature?.prompt || "Describe this image.",
+          image: base64Image,
+          mimeType: mimeType || "image/jpeg"
+        })
       });
 
-      const data = await response.json();
-      if (data.error) throw new Error(data.error.message || "Unknown API error");
+      const data = await res.json();
 
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "No result found.";
-      showResult(text);
-    } catch (error) {
-      // Friendly error for Quota
-      const msg = String(error?.message || error);
-      if (msg.includes('429') || msg.toLowerCase().includes('quota')) {
-        alert("System Busy: Please wait 60 seconds and try again.");
-      } else {
-        alert("Error: " + msg);
+      if (!res.ok || data?.error) {
+        const msg = data?.error?.message || data?.error || `Request failed (${res.status})`;
+        throw new Error(msg);
       }
+
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "No result.";
+      showResult(text);
+
+    } catch (err) {
+      alert("Error: " + err.message);
       resetFeature();
     }
   }
@@ -306,24 +288,17 @@
     document.getElementById('state-loading').classList.add('hidden');
     document.getElementById('state-result').classList.remove('hidden');
     document.getElementById('result-text').innerText = text;
-
-    // Wait 500ms then speak
     setTimeout(() => speakResult(), 500);
   }
 
-  // --- ENGLISH AUDIO ENGINE ---
   function speakResult() {
     window.speechSynthesis.cancel();
-
-    // CLEAN THE TEXT before speaking (remove common markdown symbols)
     const cleanText = String(lastResultText || "").replace(/[\\*#_]/g, '');
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = 'en-US';
 
     const voices = window.speechSynthesis.getVoices();
-
-    // Try to find a high-quality English voice
     const preferredVoice =
       voices.find(v => v.name.includes("Google US English")) ||
       voices.find(v => v.name.includes("Microsoft Zira")) ||
@@ -331,8 +306,8 @@
       voices.find(v => (v.lang || "").startsWith("en"));
 
     if (preferredVoice) utterance.voice = preferredVoice;
-
     utterance.rate = 1.0;
+
     window.speechSynthesis.speak(utterance);
   }
 
